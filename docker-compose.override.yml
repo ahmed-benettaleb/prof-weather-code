@@ -1,0 +1,45 @@
+version: '3.8'
+
+# This file provides development-specific overrides
+# It's automatically loaded by docker-compose along with docker-compose.yml
+
+services:
+  # Development overrides for the API service
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder  # Use builder stage for development with hot reload
+    environment:
+      GIN_MODE: debug
+      LOG_LEVEL: debug
+    volumes:
+      # Mount source code for hot reload (if using air or similar tool)
+      - .:/app
+      - /app/vendor  # Exclude vendor directory
+    ports:
+      - "8080:8080"
+      - "2345:2345"  # Delve debugger port
+    command: ["go", "run", "./cmd/main.go"]
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  # Development MongoDB with exposed port
+  mongo:
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password123
+    volumes:
+      - mongo_data_dev:/data/db
+      - ./docker/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+
+  # Development tools
+  mongo-express:
+    profiles: []  # Always include in development
+
+volumes:
+  mongo_data_dev:
+    driver: local
